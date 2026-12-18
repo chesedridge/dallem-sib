@@ -25,6 +25,10 @@ env:
     value: "1695159350"
     availability:
       - RUNTIME
+  - variable: GOOGLE_SHEETS_SOURCE_ANALYTICS_SHEET_GID
+    value: "1495484310"
+    availability:
+      - RUNTIME
   - variable: ANALYTICS_SYNC_SECRET
     secret: ANALYTICS_SYNC_SECRET
     availability:

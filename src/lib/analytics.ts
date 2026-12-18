@@ -7,9 +7,9 @@ import {
   sheetRange,
 } from "@/lib/google";
 
-const MAIN_PAGE_BUTTON_CLICK_EVENT_NAME = "main_page_button_click";
+export const MAIN_PAGE_BUTTON_CLICK_EVENT_NAME = "main_page_button_click";
 // 메인 페이지를 떠날 때 최대 스크롤 %를 value로 보낸다(MainPageAnalyticsEvents).
-const MAIN_PAGE_SCROLL_DEPTH_EVENT_NAME = "main_page_scroll_depth";
+export const MAIN_PAGE_SCROLL_DEPTH_EVENT_NAME = "main_page_scroll_depth";
 
 const ANALYTICS_DATA_START_ROW = 3;
 // E열은 사람이 직접 입력하는 열이라 비워 두고, 체류시간·스크롤 깊이는 F·G열에 쓴다.
@@ -102,7 +102,7 @@ function parseSheetGid(value?: string) {
   return Number.isInteger(parsed) ? parsed : null;
 }
 
-function getAnalyticsConfig(): AnalyticsConfig | null {
+export function getAnalyticsConfig(): AnalyticsConfig | null {
   const sheetsConfig = getGoogleSheetsConfig();
   const propertyId = getOptionalEnv(process.env.GA_PROPERTY_ID);
 
@@ -134,7 +134,7 @@ function metricAt(row: ReportRow, index: number) {
   return parseMetricValue(row.metricValues?.[index]?.value);
 }
 
-function averageOrNull(total: number, count: number) {
+export function averageOrNull(total: number, count: number) {
   if (count <= 0) {
     return null;
   }
@@ -209,13 +209,13 @@ function getKstDateString(dayOffset: number) {
 }
 
 // GA가 하루 넘게 늦게 확정하는 날이 있어 그저께까지 다시 쓴다.
-function getKstSyncDates() {
+export function getKstSyncDates() {
   return [getKstDateString(-2), getKstDateString(-1), getKstDateString(0)].filter(
     (date): date is string => Boolean(date),
   );
 }
 
-function normalizeDateCell(value: string | number) {
+export function normalizeDateCell(value: string | number) {
   if (typeof value === "number") {
     const date = new Date(
       GOOGLE_SHEETS_DATE_EPOCH_MS + Math.round(value) * MILLISECONDS_PER_DAY,
@@ -246,7 +246,7 @@ function normalizeDateCell(value: string | number) {
   );
 }
 
-function formatSheetDate(value: string) {
+export function formatSheetDate(value: string) {
   const normalizedDate = normalizeDateCell(value);
 
   if (!normalizedDate) {
@@ -287,7 +287,7 @@ function sheetValuesFromDailyRow(row: DailyRow) {
   ];
 }
 
-function getDateFromRow(row: ReportRow) {
+export function getDateFromRow(row: ReportRow) {
   const dateValue = formatGaDate(row.dimensionValues?.[0]?.value);
 
   return normalizeDateCell(dateValue) ?? "";
@@ -375,7 +375,7 @@ async function resolveAnalyticsSheetName(config: AnalyticsConfig) {
   return sheetName;
 }
 
-function createPagePathFilter(pagePath: string) {
+export function createPagePathFilter(pagePath: string) {
   return {
     filter: {
       fieldName: "pagePath",
@@ -414,23 +414,33 @@ const DATE_ORDER_BYS = [
   },
 ];
 
-function runPageReport(
+export const PAGE_METRICS = [
+  { name: "screenPageViews" },
+  { name: "totalUsers" },
+  { name: "userEngagementDuration" },
+  { name: "engagedSessions" },
+];
+
+export function runPageReport(
   analyticsData: AnalyticsDataClient,
   config: AnalyticsConfig,
   dateRanges: DateRange[],
+  paths?: string[],
 ) {
   return analyticsData.properties.runReport({
     property: config.propertyName,
     requestBody: {
       dateRanges,
       dimensions: [{ name: "date" }],
-      dimensionFilter: createPagePathFilter(config.pagePath),
-      metrics: [
-        { name: "screenPageViews" },
-        { name: "totalUsers" },
-        { name: "userEngagementDuration" },
-        { name: "engagedSessions" },
-      ],
+      dimensionFilter: paths
+        ? {
+            filter: {
+              fieldName: "pagePathPlusQueryString",
+              inListFilter: { values: paths, caseSensitive: true },
+            },
+          }
+        : createPagePathFilter(config.pagePath),
+      metrics: PAGE_METRICS,
       orderBys: DATE_ORDER_BYS,
     },
   });

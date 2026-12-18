@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import GoogleAnalytics from "@/components/GoogleAnalytics";
+import AnalyticsBootstrap from "@/components/AnalyticsBootstrap";
 
 import "./globals.css";
 
@@ -19,6 +20,7 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <head>
+        <AnalyticsBootstrap />
         <link
           rel="stylesheet"
           as="style"

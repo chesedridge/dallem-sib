@@ -2,6 +2,7 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { isSurveyEligible } from "@/lib/survey-eligibility";
+import { applicationSource } from "@/lib/landing-source";
 
 import { ApplyEligibilityStep } from "./components/ApplyEligibilityStep";
 import { ApplyInfoStep } from "./components/ApplyInfoStep";
@@ -360,6 +361,7 @@ export default function TestPage() {
         },
         body: JSON.stringify({
           formVersion: 2,
+          source: applicationSource(new URL(window.location.href), document.referrer),
           affiliation: info.affiliation,
           nickname: info.nickname.trim(),
           contact: info.contact.trim(),

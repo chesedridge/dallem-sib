@@ -1,4 +1,5 @@
 import { AFFILIATION_OPTIONS } from "@/lib/survey-policy";
+import { normalizeSource } from "@/lib/landing-source";
 import { NextResponse } from "next/server";
 import {
   isSurveyEligible,
@@ -33,7 +34,9 @@ const PHONE_PATTERN = /^010\d{7,8}$/;
 const ANSWER_COUNT = 9;
 const HEADER_ROW = 3;
 const FIRST_DATA_ROW = HEADER_ROW + 1;
-const SHEET_LAST_COLUMN = "AE";
+const APPLICATION_LAST_COLUMN = "AE";
+const SOURCE_COLUMN = "AF";
+const SOURCE_HEADER = "유입경로";
 const isAligoSmsEnabled = process.env.ALIGO_SMS_ENABLED === "Y";
 const SHEET_HEADERS = [
   "접수일",
@@ -70,6 +73,7 @@ const SHEET_HEADERS = [
 ] as const;
 
 type SurveySubmission = {
+  source: string;
   formVersion?: number;
   affiliation?: string;
   nickname: string;
@@ -178,6 +182,7 @@ function validateSubmission(payload: unknown): SurveySubmission | null {
   }
 
   return {
+    source: normalizeSource(submission.source),
     affiliation,
     nickname,
     contact,
@@ -255,37 +260,74 @@ async function highlightSmsSentRow(
   });
 }
 
-async function ensureHeaderRow(
+async function prepareSourceColumn(
   sheets: SheetsClient,
   spreadsheetId: string,
   sheetName: string,
 ) {
-  const headerRange = sheetRange(
-    sheetName,
-    `A${HEADER_ROW}:${SHEET_LAST_COLUMN}${HEADER_ROW}`,
-  );
-  const { data } = await sheets.spreadsheets.values.get({
-    spreadsheetId,
-    range: headerRange,
-  });
+  // 유입경로 준비에 실패해도 기존 접수는 유지한다. 실제 append는 재시도하지 않는다.
+  try {
+    await ensureSheetColumnCapacity(
+      sheets,
+      spreadsheetId,
+      sheetName,
+      SHEET_HEADERS.length + 1,
+    );
+    const { data } = await sheets.spreadsheets.values.get({
+      spreadsheetId,
+      range: sheetRange(
+        sheetName,
+        `A${HEADER_ROW}:${SOURCE_COLUMN}${HEADER_ROW}`,
+      ),
+      valueRenderOption: "FORMULA",
+    });
+    const headers = data.values?.[0] ?? [];
+    const current = headers[SHEET_HEADERS.length];
+    if (current === SOURCE_HEADER) return true;
+    if (current != null && current !== "") {
+      console.warn(
+        "raw AF column is occupied. Saving application without source.",
+      );
+      return false;
+    }
 
-  const existingHeaders = data.values?.[0] ?? [];
-
-  if (
-    existingHeaders.length === SHEET_HEADERS.length &&
-    existingHeaders.every((header, index) => header === SHEET_HEADERS[index])
-  ) {
-    return;
+    // 빈 헤더 아래에 관리용 값이나 수식이 있으면 그 열을 사용하지 않는다.
+    const cells = await sheets.spreadsheets.values.get({
+      spreadsheetId,
+      range: sheetRange(
+        sheetName,
+        `${SOURCE_COLUMN}${FIRST_DATA_ROW}:${SOURCE_COLUMN}`,
+      ),
+      valueRenderOption: "FORMULA",
+    });
+    if (cells.data.values?.length) {
+      console.warn(
+        "raw AF column has data without a header. Saving application without source.",
+      );
+      return false;
+    }
+    const empty = !headers.length;
+    await sheets.spreadsheets.values.update({
+      spreadsheetId,
+      range: sheetRange(
+        sheetName,
+        `${empty ? "A" : SOURCE_COLUMN}${HEADER_ROW}`,
+      ),
+      valueInputOption: "RAW",
+      requestBody: {
+        values: [empty ? [...SHEET_HEADERS, SOURCE_HEADER] : [SOURCE_HEADER]],
+      },
+    });
+    return true;
+  } catch (error) {
+    console.warn(
+      "Unable to prepare raw AF. Saving application without source.",
+      {
+        status: getGoogleApiErrorDetails(error).status,
+      },
+    );
+    return false;
   }
-
-  await sheets.spreadsheets.values.update({
-    spreadsheetId,
-    range: sheetRange(sheetName, `A${HEADER_ROW}`),
-    valueInputOption: "RAW",
-    requestBody: {
-      values: [Array.from(SHEET_HEADERS)],
-    },
-  });
 }
 
 export async function POST(request: Request) {
@@ -373,11 +415,15 @@ export async function POST(request: Request) {
       );
     }
 
-    await ensureSheetColumnCapacity(sheets, config.spreadsheetId, config.sheetName, SHEET_HEADERS.length);
-    await ensureHeaderRow(sheets, config.spreadsheetId, config.sheetName);
+    const includeSource = await prepareSourceColumn(
+      sheets,
+      config.spreadsheetId,
+      config.sheetName,
+    );
+    const lastColumn = includeSource ? SOURCE_COLUMN : APPLICATION_LAST_COLUMN;
     await sheets.spreadsheets.values.append({
       spreadsheetId: config.spreadsheetId,
-      range: sheetRange(config.sheetName, `A${FIRST_DATA_ROW}:${SHEET_LAST_COLUMN}`),
+      range: sheetRange(config.sheetName, `A${FIRST_DATA_ROW}:${lastColumn}`),
       valueInputOption: "RAW",
       insertDataOption: "INSERT_ROWS",
       requestBody: {
@@ -403,6 +449,7 @@ export async function POST(request: Request) {
               return [schedule?.date ?? "", schedule?.time ?? ""];
             }).flat(),
             payload.affiliation ?? "",
+            ...(includeSource ? [payload.source] : []),
           ],
         ],
       },

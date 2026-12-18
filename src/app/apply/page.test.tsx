@@ -54,6 +54,7 @@ it("requires affiliation and privacy consent before completing the application",
 });
 
 it("completes the application using only the remaining fields", async () => {
+  window.history.replaceState(null, "", "/apply?source=blind_modal&ref=ignored");
   const originalFetch = global.fetch;
   const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
   global.fetch = fetchMock;
@@ -86,6 +87,7 @@ it("completes the application using only the remaining fields", async () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/api/survey-results");
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
       formVersion: 2,
+      source: "blind_modal",
       affiliation: "경기도에 거주하는 직장인입니다",
       nickname: "테스트",
       contact: "01012345678",
@@ -98,6 +100,7 @@ it("completes the application using only the remaining fields", async () => {
       resultDescription: expect.any(String),
     });
   } finally {
+    window.history.replaceState(null, "", "/");
     global.fetch = originalFetch;
     jest.useRealTimers();
   }

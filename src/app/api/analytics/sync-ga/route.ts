@@ -6,6 +6,7 @@ import {
   syncGaAnalyticsToSheets,
 } from "@/lib/analytics";
 import { getGoogleApiErrorDetails } from "@/lib/google";
+import { syncSourceAnalyticsToSheets } from "@/lib/source-analytics";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -92,8 +93,11 @@ async function handleSync(request: Request) {
       return missingConfigResponse();
     }
 
+    // 기존 탭 반영이 끝난 뒤에만 서브 탭을 처리한다. 실패는 스케줄러에 전달한다.
+    const sourceRowCount = await syncSourceAnalyticsToSheets();
     return NextResponse.json({
       ok: true,
+      sourceRowCount,
       appendedRowCount: result.appendedRowCount,
       dailyRowCount: result.dailyRowCount,
       summary: result.summary,

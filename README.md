@@ -79,18 +79,30 @@ The main page can show recent GA4 traffic metrics. GA collects page views in the
 GA_PROPERTY_ID=527817023
 GA_PAGE_PATH=/
 GOOGLE_SHEETS_ANALYTICS_SHEET_GID=1695159350
+GOOGLE_SHEETS_SOURCE_ANALYTICS_SHEET_GID=1495484310
 GOOGLE_SHEETS_ANALYTICS_SHEET_NAME=
 ANALYTICS_SYNC_SECRET=long_random_secret
 ```
 
-The sync endpoint writes these columns from row 3 in the configured analytics sheet tab. Each hourly run uses KST dates and updates only yesterday's row and today's row by matching column A. If either date does not exist yet, the endpoint appends that row after the existing data:
+Each hourly sync refreshes today and the two preceding KST dates. On the main tab (`랜딩페이지 데이터 현황`) the date in A identifies a row starting at row 3. New dates are appended. E retains the existing spreadsheet formula.
 
 - A: `날짜` (`yyyy. m. d`)
 - B: `일간 '/' 라우트 뷰 수`
 - C: `유니크 유저 수` (`totalUsers`)
 - D: `/페이지 내 버튼 클릭수`
+- F and G contain engagement seconds per engaged session and mean scroll depth.
 
-When `GOOGLE_SHEETS_ANALYTICS_SHEET_GID` is set, the app resolves the tab name from the sheet gid. The current production gid `1695159350` resolves to `시트6`.
+### Source breakdown
+
+Use links such as `https://sib.dallem.com/?source=blind_modal` or `/?source=blind_banner`. Use one channel label per link. Labels are case-insensitive, start with an English letter, and can contain letters, digits, underscores and hyphens up to 50 characters. Missing, repeated or invalid values are grouped as `미지정`. Use only channel names, never personal identifiers.
+
+The server renders `/apply?source=…` in the initial landing HTML so the label survives early clicks and blocked referrers. The page queues CTA clicks before React loads. Click and scroll events use the current URL, including changes to the query on the same page.
+
+Successful submissions append the source to `raw!AF` alongside the original A–AE data. If AF is in use for another purpose or cannot be prepared, the API logs a warning and saves A–AE once. The hourly job counts saved applications by KST submission date in F, including repeat applications and those without GA events. Entries without a source count as `미지정`. The existing main E formula compares UTC date text, so totals can differ around midnight.
+
+Set `GOOGLE_SHEETS_SOURCE_ANALYTICS_SHEET_GID` to the separate tab's gid (production `1495484310`, `(서브)랜딩페이지 데이터 현황`). Leaving it unset skips this additional sync. Keep both header rows. The job checks every header in A2–H2 before writing. A–H are date, source, views, unique users, CTA clicks, completed applications, average engagement seconds and average scroll percentage. The job updates rows by date and source and appends new combinations. If GA returns no rows for a metric, the job preserves its existing cells and still recalculates F from `raw`. A visitor using two different sources can count in both.
+
+Source attribution uses the landing URL in GA4's `pagePathPlusQueryString`. No GA custom dimension or extra scheduler is required. Existing untagged links, including UTM-only links, remain unassigned in this breakdown. The main tab sync finishes first. If `raw!AF3` loses its `유입경로` header after applications have been attributed in the three-day window, the sub-tab sync stops to protect those counts. A sub-tab error fails the scheduler request so it can be retried without duplicating rows.
 
 ### 3. Trigger the sync
 
