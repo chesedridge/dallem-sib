@@ -8,6 +8,11 @@ runConfig:
       - network: default
         subnetwork: default
 env:
+  - variable: DALLEM_SECURITY_HEADERS
+    value: baseline
+    availability:
+      - BUILD
+      - RUNTIME
   - variable: NEXT_PUBLIC_GA_MEASUREMENT_ID
     value: G-K7092CYHWZ
     availability:
