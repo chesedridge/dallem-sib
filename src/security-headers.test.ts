@@ -1,17 +1,17 @@
 /** @jest-environment node */
 import { unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
-import nextConfig from "../next.config";
+import { securityHeaders } from "../security-headers";
 
 describe("기본 보안 헤더", () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  it("설정을 생략하면 헤더를 추가하지 않는다", async () => {
+  it("설정을 생략하면 헤더를 추가하지 않는다", () => {
     const env = { ...process.env };
     delete env.DALLEM_SECURITY_HEADERS;
     jest.replaceProperty(process, "env", env);
-    expect(await nextConfig.headers?.()).toEqual([]);
+    expect(securityHeaders()).toEqual([]);
   });
 
   it("신청 화면에 기본 헤더만 적용한다", async () => {
@@ -21,7 +21,7 @@ describe("기본 보안 헤더", () => {
     });
     const { headers } = await unstable_getResponseFromNextConfig({
       url: "/apply",
-      nextConfig,
+      nextConfig: { headers: async () => securityHeaders() },
     });
     expect(headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(headers.get("Permissions-Policy")).toBe("usb=(), serial=(), hid=()");
