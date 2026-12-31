@@ -6,11 +6,12 @@ import {
   getSpreadsheetSheetTitles,
 } from "../../../lib/google";
 import { createMatchToken } from "../../../lib/post-survey";
+import type { PostTiming } from "../../../lib/survey-policy";
 jest.mock("../../../lib/google", () => ({
   getGoogleSheetsConfig: jest.fn(),
   getSheetsClient: jest.fn(),
   getSpreadsheetSheetTitles: jest.fn(),
-  sheetRange: jest.fn(),
+  sheetRange: (name: string, range: string) => `'${name}'!${range}`,
   getGoogleApiErrorDetails: jest.fn(),
 }));
 const append = jest.fn().mockResolvedValue({});
@@ -28,7 +29,7 @@ const record = {
 };
 const answersFor = (total: number) =>
   Array.from({ length: 9 }, (_, i) => Math.max(0, Math.min(3, total - i * 3)));
-function request(score: number, timing: "4" | "6" = "4", overrides = {}) {
+function request(score: number, timing: PostTiming = "4", overrides = {}) {
   return new Request("http://localhost/api/post-survey-results", {
     method: "POST",
     body: JSON.stringify({
@@ -80,16 +81,24 @@ it.each([
     expect(values).not.toContain("2026-09-01");
   },
 );
-it("excludes six-session results from additional support", async () => {
-  const response = await POST(request(18, "6"));
-  expect(await response.json()).toMatchObject({ extraSessions: false });
-  expect(append.mock.calls[0][0].requestBody.values[0][14]).toBe("6회기 후");
-  expect(update.mock.calls[0][0].requestBody.values[0][14]).toBe("진행시기");
-});
+it.each(["6", "8", "15", "20"] as const)(
+  "appends the %s-session label to post-raw column O without offering extra sessions",
+  async (timing) => {
+    const response = await POST(request(18, timing));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ extraSessions: false });
+    expect(append).toHaveBeenCalledTimes(1);
+    const write = append.mock.calls[0][0];
+    expect(write.range).toBe("'post-raw'!A2:Q");
+    expect(write.requestBody.values[0][14]).toBe(`${timing}회기 후`);
+    expect(update.mock.calls[0][0].requestBody.values[0][14]).toBe("진행시기");
+  },
+);
 it.each([
   { matchToken: "invalid" },
   { contact: "01099999999" },
   { timing: "6" },
+  { timing: "15" },
 ])("rejects changed linkage without writing", async (overrides) => {
   expect((await POST(request(18, "4", overrides))).status).toBe(409);
   expect(append).not.toHaveBeenCalled();
@@ -158,7 +167,7 @@ function mockCompletedRows(rows: unknown[][]) {
     },
   } as unknown as ReturnType<typeof getSheetsClient>);
 }
-it.each(["4", "6"] as const)(
+it.each(["4", "6", "8", "15", "20"] as const)(
   "blocks a saved %s-session result even with a new token and nickname",
   async (timing) => {
     mockCompletedRows([completedRow(`${timing}회기 후`)]);
@@ -189,6 +198,9 @@ it.each(["4", "6"] as const)(
 it.each([
   ["4", "6"],
   ["6", "4"],
+  ["8", "6"],
+  ["15", "8"],
+  ["20", "15"],
 ] as const)(
   "allows %s-session submission with only a %s-session history",
   async (timing, savedTiming) => {

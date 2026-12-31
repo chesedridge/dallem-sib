@@ -39,6 +39,7 @@ beforeEach(() => {
 });
 it("requires timing and valid input before querying", async () => {
   expect((await POST(request({ timing: "" }))).status).toBe(400);
+  expect((await POST(request({ timing: "10" }))).status).toBe(400);
   expect(findPreSurveyRecord).not.toHaveBeenCalled();
 });
 it("blocks unknown contacts", async () => {
@@ -57,7 +58,7 @@ it("returns only an opaque token, without the baseline answers", async () => {
   expect(await response.json()).toEqual({ matchToken: "encrypted-token" });
 });
 
-it.each(["4", "6"])(
+it.each(["4", "6", "8", "15", "20"])(
   "blocks completed timing %s before issuing a token",
   async (timing) => {
     jest.mocked(hasCompletedPostSurvey).mockResolvedValue(true);

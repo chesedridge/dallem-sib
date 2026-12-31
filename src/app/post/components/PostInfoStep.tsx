@@ -1,5 +1,7 @@
 "use client";
 
+import { POST_TIMINGS } from "@/lib/survey-policy";
+
 type PostRespondentInfo = {
   nickname: string;
   contact: string;
@@ -111,7 +113,7 @@ export function PostInfoStep({
           <legend className="text-[15px] font-semibold md:text-[17px]">
             사후검사 결과 진행 시기
           </legend>
-          {["4", "6"].map((timing) => (
+          {POST_TIMINGS.map((timing) => (
             <label key={timing} className="survey-choice">
               <input
                 type="radio"

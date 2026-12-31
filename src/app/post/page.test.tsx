@@ -42,6 +42,30 @@ function enterInfo(container: HTMLElement, timing = "4") {
   fireEvent.click(screen.getByLabelText(`${timing}회기 후 진행`));
   fireEvent.submit(container.querySelector("#post-phq-test-form")!);
 }
+it.each(["8", "15", "20"])(
+  "keeps the selected %s-session timing through lookup, submission and results",
+  async (timing) => {
+    fetchMock
+      .mockResolvedValueOnce(response(200, { matchToken: "test-token" }))
+      .mockResolvedValueOnce(response(200, { preAnswers: Array(9).fill(2) }));
+    const { container } = render(<PostPage />);
+    enterInfo(container, timing);
+    await screen.findByRole("group", { name: QUESTIONS[0] });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).timing).toBe(timing);
+    for (let i = 1; i <= 9; i++) {
+      fireEvent.click(screen.getByRole("radio", { name: "2~6일 1점" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: i === 9 ? "결과보기" : "다음" }),
+      );
+    }
+    await screen.findByText(`검사 완료 · ${timing}회기 후`);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
+      timing,
+      matchToken: "test-token",
+    });
+    expect(screen.queryByText(/상담 2회기를/)).not.toBeInTheDocument();
+  },
+);
 it("keeps entered information when the start check finds a duplicate", async () => {
   fetchMock.mockResolvedValue(response(409, duplicate));
   const { container } = render(<PostPage />);

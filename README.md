@@ -13,7 +13,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Google Sheets Storage
 
-Survey responses from `/apply` are saved through `POST /api/survey-results`, then appended to Google Sheets. The PHQ-9 post-survey at `/post` collects only a nickname and contact number before the questions, and saves responses through `POST /api/post-survey-results` to the fixed `post-raw` sheet tab.
+Survey responses from `/apply` are saved through `POST /api/survey-results`, then appended to Google Sheets. The PHQ-9 post-survey at `/post` asks for a nickname, contact number and session count before the questions, and saves responses through `POST /api/post-survey-results` to the fixed `post-raw` sheet tab.
 
 ### 1. Create and share a sheet
 
@@ -60,7 +60,7 @@ The API writes these columns automatically:
 
 If the target sheet is empty, the header row is created automatically on row 3, and data starts from row 4.
 
-The `post-raw` tab uses row 1 for its header and stores the test date, nickname, contact number, nine answers, total score, and result band from row 2.
+The `post-raw` tab uses row 1 for its header. Starting at row 2, columns A–N store the test date, nickname, contact number, nine answers, total score and result band. Column O (`진행시기`) stores `4회기 후`, `6회기 후`, `8회기 후`, `15회기 후` or `20회기 후`. Columns P–Q store the score change and pre-survey result band. Each contact can submit once per session count.
 
 ## GA4 Analytics Sync
 

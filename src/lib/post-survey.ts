@@ -90,13 +90,8 @@ export async function hasCompletedPostSurvey(
       return false;
     const savedTiming = String(row[12] ?? "").replace(/\s/g, "");
     // Before timing was collected, the post-survey was the four-session survey.
-    const normalizedTiming =
-      savedTiming === "" || savedTiming === "4" || savedTiming === "4회기후"
-        ? "4"
-        : savedTiming === "6" || savedTiming === "6회기후"
-          ? "6"
-          : null;
-    return normalizedTiming === timing;
+    if (savedTiming === "") return timing === "4";
+    return savedTiming === timing || savedTiming === `${timing}회기후`;
   });
 }
 

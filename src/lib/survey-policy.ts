@@ -3,9 +3,10 @@ export const AFFILIATION_OPTIONS = [
   "경기도 소재 회사에 재직 중인 직장인입니다",
 ] as const;
 
-export type PostTiming = "4" | "6";
+export const POST_TIMINGS = ["4", "6", "8", "15", "20"] as const;
+export type PostTiming = (typeof POST_TIMINGS)[number];
 export function isPostTiming(value: unknown): value is PostTiming {
-  return value === "4" || value === "6";
+  return POST_TIMINGS.some((timing) => timing === value);
 }
 export function isValidAnswers(value: unknown): value is number[] {
   return (
