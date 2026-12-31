@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import { securityHeaders } from "./security-headers";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   async headers() {
     return securityHeaders();
   },
